@@ -1,0 +1,218 @@
+{
+  "name": "Customer Support AI Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "customer-support",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "ffde566d-0b11-4837-b54f-df94b880ddac",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -480,
+        528
+      ],
+      "webhookId": "24c0590a-5909-4e47-bd07-57a444665aa2"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.message }}",
+        "options": {
+          "systemMessage": "You are a professional and friendly customer support AI agent. Help customers with their questions about products, services, orders, payments, refunds, delivery and technical problems. Be polite, clear and concise. Never invent company policies or order information. If you cannot solve the problem, if the customer requests a human, or if the issue involves a complaint, refund dispute or sensitive account problem, start your response with [ESCALATE]. Otherwise provide a helpful answer directly. Always provide a useful response."
+        }
+      },
+      "id": "4a82f70b-c07e-43a9-bd87-59503dbf43e8",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        -224,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "id": "62af88b4-7773-48ef-b74e-b1fe486d1e17",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -224,
+        784
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "pT2qye6zRFAKfLTX",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "condition-001",
+              "leftValue": "={{ $json.output.startsWith('[ESCALATE]') }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a483a3c7-428f-4969-9c11-f277c4733bac",
+      "name": "If",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        80,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "support@yourcompany.com",
+        "subject": "Customer Support - Human Assistance Required",
+        "message": "=A customer requires human support.\n\nCustomer Message: {{ $('Webhook').item.json.body.message }}\n\nAI Response: {{ $('AI Agent').item.json.output }}\n\nPlease follow up with the customer.",
+        "options": {}
+      },
+      "id": "4259635c-dca4-4572-b747-142ad1305467",
+      "name": "Send a message",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        320,
+        384
+      ],
+      "webhookId": "e2ec817d-7a37-45b7-b07c-7934e09ba44c"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"success\": true, \"status\": \"escalated\", \"reply\": $('AI Agent').item.json.output.replace('[ESCALATE]', '').trim(), \"message\": \"Your request has been forwarded to our support team.\" } }}",
+        "options": {}
+      },
+      "id": "3ce36e9b-38ec-4d5a-8626-b581bac09d75",
+      "name": "Respond to Webhook1",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        576,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"success\": true, \"status\": \"answered\", \"reply\": $('AI Agent').item.json.output } }}",
+        "options": {}
+      },
+      "id": "fd006583-3fa0-420d-8a1a-b621365eb4f9",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        320,
+        688
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "b0dcbae2-c342-403e-a072-37ad2e71ccdf",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "9ec63afaed09c3e0dc49c03e0427af3e064f42050f8562db9875c6ef7d2e6a12"
+  },
+  "nodeGroups": [],
+  "id": "FV3wh54kAK0ZIjD2",
+  "tags": []
+}
